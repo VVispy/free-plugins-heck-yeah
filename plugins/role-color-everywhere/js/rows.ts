@@ -19,6 +19,8 @@ interface RowMessage {
 	guildId?: string | null
 	content?: ContentNode[]
 	embeds?: { description?: unknown }[]
+	/** Components v2 */
+	components?: MessageComponent[]
 	/** Gradient of the author's name */
 	roleColors?: NativeRoleColors | null
 	referencedMessage?: { message?: RowMessage }
@@ -34,6 +36,16 @@ interface ContentNode {
 	roleColors?: NativeRoleColors | null
 	color?: number
 	colorString?: string
+}
+
+/**
+ * A components v2 component. Text displays hold parsed nodes in `content`,
+ * containers and sections hold other components.
+ */
+interface MessageComponent {
+	content?: unknown
+	components?: MessageComponent[]
+	accessory?: MessageComponent
 }
 
 /** Gradient stops as RGB integers, like Discord's own role mentions */
@@ -107,6 +119,8 @@ function styleMessage(message: RowMessage, options: Options) {
 	if (!options.color && !options.strip) return
 
 	if (message.content) message.content = withColors(message.content, options)
+	if (message.components?.length)
+		message.components = withComponentColors(message.components, options)
 	if (!message.embeds?.length) return
 
 	let changed = false
@@ -121,6 +135,47 @@ function styleMessage(message: RowMessage, options: Options) {
 	})
 
 	if (changed) message.embeds = embeds
+}
+
+function withComponentColors(
+	components: MessageComponent[],
+	options: Options,
+): MessageComponent[] {
+	let changed = false
+
+	const result = components.map(component => {
+		const updated = withComponentColor(component, options)
+		if (updated !== component) changed = true
+		return updated
+	})
+
+	return changed ? result : components
+}
+
+function withComponentColor(
+	component: MessageComponent,
+	options: Options,
+): MessageComponent {
+	if (!component || typeof component !== 'object') return component
+
+	if (Array.isArray(component.content)) {
+		const content = withColors(component.content, options)
+		if (content !== component.content) component = { ...component, content }
+	}
+
+	if (Array.isArray(component.components)) {
+		const components = withComponentColors(component.components, options)
+		if (components !== component.components)
+			component = { ...component, components }
+	}
+
+	if (component.accessory) {
+		const accessory = withComponentColor(component.accessory, options)
+		if (accessory !== component.accessory)
+			component = { ...component, accessory }
+	}
+
+	return component
 }
 
 // Discord caches parsed nodes, so they're copied
