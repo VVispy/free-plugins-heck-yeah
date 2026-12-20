@@ -1,3 +1,4 @@
+import { getModuleWithImportedPath } from '@valenced/discord/utils/modules/finders'
 import { instead } from '@valenced/patcher'
 import { ReactJSXRuntime } from '@valenced/react'
 import { beforeJSX } from '@valenced/react/jsx-runtime'
@@ -253,17 +254,31 @@ export function wrapListRenderItem(
 }
 
 /**
- * Transforms the output of every element of the component named `name`.
+ * Where a component comes from: the export `exportName` of the module at `path`, or, for a component no module
+ * exports, its name, matched as it first renders.
+ */
+export type ComponentSource = string | { path: string; exportName: string }
+
+function sourceName(source: ComponentSource) {
+	if (typeof source === 'string') return source
+	return source.exportName === 'default'
+		? source.path.replace(/^.*\//, '').replace(/\.\w+$/, '')
+		: source.exportName
+}
+
+/**
+ * Transforms the output of every element of a component.
  *
  * @param enabled Checked per element, so a disabled transform leaves the component untouched.
  * @returns A function to unpatch.
  */
 export function transformComponent<P extends object>(
-	name: string,
+	source: ComponentSource,
 	enabled: () => boolean,
 	transform: (tree: ReactNode, props: P) => ReactNode,
 	reportError: (e: unknown) => void,
 ) {
+	const name = sourceName(source)
 	let unpatch: (() => unknown) | undefined
 
 	const safeTransform = (tree: ReactNode, props: P) => {
@@ -275,7 +290,13 @@ export function transformComponent<P extends object>(
 		}
 	}
 
-	const stop = onComponentType(name, type => {
+	const patch = (type: unknown) => {
+		if (unpatch) return
+		// A component shape wrapComponent doesn't know would otherwise be skipped without a word.
+		if (!wrapComponent<P>(type, safeTransform)) {
+			reportError(`${name} has changed: it is not colored.`)
+			return
+		}
 		unpatch = beforeJSX(type as FC<P>, args => {
 			if (!enabled()) return args
 
@@ -284,7 +305,14 @@ export function transformComponent<P extends object>(
 				? ([Wrapped, ...args.slice(1)] as unknown as typeof args)
 				: args
 		})
-	})
+	}
+
+	const stop =
+		typeof source === 'string'
+			? onComponentType(source, patch)
+			: getModuleWithImportedPath<Record<string, unknown>>(source.path, ns =>
+					patch(ns?.[source.exportName]),
+				)
 
 	return () => {
 		stop()

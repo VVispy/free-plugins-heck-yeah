@@ -116,7 +116,16 @@ export function patchMentionAutocomplete(reportError: (e: unknown) => void) {
 		}>('AUTOCOMPLETE_STICKER_NODE_SIZE', 'AUTOCOMPLETE_STICKER_NODE_MARGIN'),
 		mod => {
 			const renderers = mod?.default
-			if (!renderers || typeof renderers !== 'object') return
+			if (
+				!renderers ||
+				typeof renderers !== 'object' ||
+				(!renderers.User && !renderers.Role)
+			) {
+				reportError(
+					'Mention autocomplete has changed: its names are not colored.',
+				)
+				return
+			}
 
 			if (renderers.User) {
 				const User = renderers.User

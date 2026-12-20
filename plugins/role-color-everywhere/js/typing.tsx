@@ -1,4 +1,5 @@
 import { Design } from '@valenced/discord/design'
+import { getModuleWithImportedPath } from '@valenced/discord/utils/modules/finders'
 import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
 import { after, HookPriority, instead } from '@valenced/patcher'
@@ -53,10 +54,16 @@ export function patchTypingIndicator(reportError: (e: unknown) => void) {
 		}
 	}
 
-	const unsubscribe = getModules(
-		// modules/chat/native/TypingIndicator.tsx
-		withProps<TypingIndicatorModule>('useTypingUserIdsForDisplay'),
-		({ default: TypingIndicator }) => {
+	const unsubscribe = getModuleWithImportedPath<TypingIndicatorModule>(
+		'modules/chat/native/TypingIndicator.tsx',
+		module => {
+			const TypingIndicator = module?.default
+			if (typeof TypingIndicator?.type !== 'function') {
+				reportError(
+					'The typing indicator has changed: its names are not colored.',
+				)
+				return
+			}
 			unpatches.push(
 				after(
 					TypingIndicator,
@@ -92,7 +99,6 @@ export function patchTypingIndicator(reportError: (e: unknown) => void) {
 				),
 			)
 		},
-		{ max: 1 },
 	)
 
 	// Shows custom typing messages (Nitro) as regular ones
@@ -102,6 +108,14 @@ export function patchTypingIndicator(reportError: (e: unknown) => void) {
 			'useCurrentCustomTypingIndicatorConfig',
 		),
 		module => {
+			if (
+				typeof module?.getViewableCustomTypingIndicatorConfig !== 'function'
+			) {
+				reportError(
+					'Custom typing messages have changed: they are shown as Discord shows them.',
+				)
+				return
+			}
 			unpatches.push(
 				instead(
 					module,

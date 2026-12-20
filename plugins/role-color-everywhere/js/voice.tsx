@@ -36,7 +36,10 @@ export function patchVoiceUsers(reportError: (e: unknown) => void) {
 		 *     <Text variant="text-sm/medium" color="redesign-channel-name-text">name</Text>
 		 */
 		transformComponent<VoiceUserNameProps>(
-			'VoiceUserNameItem',
+			{
+				path: 'modules/guild_sidebar/native/VoiceUserNameItem.tsx',
+				exportName: 'default',
+			},
 			enabled,
 			(tree, { guildId, member }) => {
 				const colors = getColors(guildId, member)
@@ -51,7 +54,10 @@ export function patchVoiceUsers(reportError: (e: unknown) => void) {
 		 *   <TableRow label={<View><Text variant="text-md/semibold">name</Text></View>} />
 		 */
 		transformComponent<MemberRowProps>(
-			'MemberRowItem',
+			{
+				path: 'modules/voice_panel/native/shared/FormComponents.tsx',
+				exportName: 'MemberRowItem',
+			},
 			enabled,
 			(tree, { guildId, user }) => {
 				if (

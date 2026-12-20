@@ -93,7 +93,10 @@ function useColoredTag(tree: ReactNode, { user }: DiscordTagProps) {
 export function patchReactors(reportError: (e: unknown) => void) {
 	const unpatches = [
 		transformComponent<ReactionsContentProps>(
-			'MessageReactionsContent',
+			{
+				path: 'modules/reactions/native/MessageReactionsContent.tsx',
+				exportName: 'MessageReactionsContent',
+			},
 			() => getSetting('reactorsList'),
 			(tree, { channelId }) => (
 				<ReactionsGuildContext.Provider value={getGuildIdOfChannel(channelId)}>
@@ -104,7 +107,10 @@ export function patchReactors(reportError: (e: unknown) => void) {
 		),
 		// Only colored inside sheets/autocomplete where a guild context is set
 		transformComponent<DiscordTagProps>(
-			'DiscordTag',
+			{
+				path: 'modules/user_profile/native/DiscordTag.tsx',
+				exportName: 'default',
+			},
 			() =>
 				getSetting('reactorsList') ||
 				getSetting('pollResults') ||

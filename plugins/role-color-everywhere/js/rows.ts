@@ -1,5 +1,4 @@
-import { getModules } from '@valenced/modules/finders'
-import { withName } from '@valenced/modules/finders/filters'
+import { getModuleWithImportedPath } from '@valenced/discord/utils/modules/finders'
 import { after } from '@valenced/patcher'
 import { getErrorStack } from '@valenced/utils/error'
 import { getMemberColors, getSetting, hexToInt } from './shared'
@@ -57,10 +56,16 @@ const MessageRowType = 1
 export function patchRows(reportError: (e: unknown) => void) {
 	const unpatches: (() => unknown)[] = []
 
-	const unsubscribe = getModules(
-		// modules/messages/native/renderer/RowGenerator.tsx
-		withName<RowManager>('RowManager'),
-		({ prototype }) => {
+	const unsubscribe = getModuleWithImportedPath<{ default?: RowManager }>(
+		'modules/messages/native/renderer/RowGenerator.tsx',
+		module => {
+			const prototype = module?.default?.prototype
+			if (typeof prototype?.generate !== 'function') {
+				reportError(
+					'Message rows have changed: mentions in chat are not colored.',
+				)
+				return
+			}
 			unpatches.push(
 				after(prototype, 'generate', row => {
 					const message = row?.type === MessageRowType ? row.message : undefined
