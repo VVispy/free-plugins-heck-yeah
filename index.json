@@ -39,7 +39,7 @@
       ],
       "icon": "PaintPaletteIcon",
       "channels": {
-        "latest": "1.4.2"
+        "latest": "1.4.5"
       },
       "versions": {
         "1.0.0": {
@@ -215,6 +215,19 @@
           "url": "https://vvispy.github.io/free-plugins-heck-yeah/pool/wispy.role-color-everywhere@1.4.2.zip",
           "sha256": "e6eeda3d6b71e72ca9538b936723f7a8860e5345e3d77cd109ca48e2726f779f",
           "size": 8839,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.4.5": {
+          "url": "https://vvispy.github.io/free-plugins-heck-yeah/pool/wispy.role-color-everywhere@1.4.5.zip",
+          "sha256": "805800e9ccfdad77edded8e0fb4f0c9537f866b14dbbe2ded71d1e73be7a18cb",
+          "size": 9507,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
