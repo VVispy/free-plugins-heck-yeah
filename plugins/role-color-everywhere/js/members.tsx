@@ -2,7 +2,14 @@ import { Design } from '@valenced/discord/design'
 import { cloneElement } from 'react'
 import { paintText } from './gradient'
 import { replaceElement, transformComponent } from './react'
-import { getColors, getRoles, getSelectedGuildId, getSetting } from './shared'
+import {
+	getColors,
+	getGuildIdOfChannel,
+	getRoles,
+	getSelectedChannelId,
+	getSelectedGuildId,
+	getSetting,
+} from './shared'
 import type { Role } from './shared'
 
 interface UserSectionProps {
@@ -46,7 +53,14 @@ export function patchMemberList(reportError: (e: unknown) => void) {
 	return transformComponent<UserSectionProps>(
 		'UserSectionInner',
 		() => getSetting('memberList'),
-		(tree, { title, guildId = getSelectedGuildId() }) => {
+		(tree, props) => {
+			const { title } = props
+			// The headers don't get a guild. In Favorites the selected "guild" is @favorites, so the open channel's
+			// guild comes first.
+			const guildId =
+				props.guildId ??
+				getGuildIdOfChannel(getSelectedChannelId()) ??
+				getSelectedGuildId()
 			if (typeof title !== 'string' || !guildId) return tree
 
 			const sizeStyle = HeaderSizeStyles[getSetting('memberListHeaderSize')]

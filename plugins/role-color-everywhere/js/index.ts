@@ -1,4 +1,5 @@
 import { patchMentionAutocomplete } from './autocomplete'
+import { patchDiscordGradients } from './discordGradients'
 import { patchMemberList } from './members'
 import { patchPollResults } from './polls'
 import { patchReactors } from './reactions'
@@ -33,6 +34,7 @@ export default plugin<{ jsonStorage: Settings }>({
 			patchTypingIndicator(reportError),
 			patchReactors(reportError),
 			patchPollResults(reportError),
+			patchDiscordGradients(reportError),
 		)
 	},
 	SettingsComponent,

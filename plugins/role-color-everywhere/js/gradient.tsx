@@ -4,6 +4,7 @@ import { withName, withProps } from '@valenced/modules/finders/filters'
 import { cloneElement, isValidElement } from 'react'
 import { I18nManager, StyleSheet, Text, View } from 'react-native'
 import { replaceElement, wrapComponent } from './react'
+import { retryingLookup } from './shared'
 import type { ComponentType, ReactElement, ReactNode } from 'react'
 import type { StyleProp, ViewStyle } from 'react-native'
 import type { RoleColors } from './shared'
@@ -21,19 +22,22 @@ type LinearGradientType = ComponentType<{
 	children?: ReactNode
 }>
 
-let MaskedView: MaskedViewType | null | undefined
-let LinearGradient: LinearGradientType | null | undefined
-
-function getGradientComponents() {
-	MaskedView ??= lookupModule(withName<MaskedViewType>('MaskedView'))[0] ?? null
-	LinearGradient ??=
+const getMaskedView = retryingLookup(
+	() => lookupModule(withName<MaskedViewType>('MaskedView'))[0],
+)
+const getLinearGradient = retryingLookup(
+	() =>
 		lookupModule(
 			withProps<{
 				LinearGradient: LinearGradientType
 				LinearGradientNativeComponent: unknown
 			}>('LinearGradient', 'LinearGradientNativeComponent'),
-		)[0]?.LinearGradient ?? null
+		)[0]?.LinearGradient,
+)
 
+function getGradientComponents() {
+	const MaskedView = getMaskedView()
+	const LinearGradient = getLinearGradient()
 	return MaskedView && LinearGradient
 		? { MaskedView, LinearGradient }
 		: undefined

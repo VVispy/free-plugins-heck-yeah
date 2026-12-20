@@ -35,7 +35,10 @@ export const DefaultSettings: Settings = {
 }
 
 let storage: JsonStorage<Settings> | undefined
-const requestedMembers = new Set<string>()
+/** When each guild member was last requested, so the same member isn't requested on every render. */
+const requestedMembers = new Map<string, number>()
+const RequestAgainAfterMs = 10 * 60 * 1000
+const MaxRequestedMembers = 2000
 
 export function setStorage(s: JsonStorage<Settings> | undefined) {
 	storage = s
@@ -104,6 +107,9 @@ const getGuildRoleStore = () =>
 				getRole?(guildId: string, roleId: string): Role | undefined
 				getSortedRoles?(guildId: string): Role[] | undefined
 				getRolesSnapshot?(guildId: string): Record<string, Role> | undefined
+				getUnsafeMutableRoles?(
+					guildId: string,
+				): Record<string, Role> | undefined
 		  }>
 		| undefined
 
@@ -242,19 +248,33 @@ type RequestMembersById = (
 	presences?: boolean,
 ) => void
 
-let cachedRequestMembersById: RequestMembersById | null | undefined
-
-function getRequestMembersById() {
-	if (cachedRequestMembersById === undefined) {
-		cachedRequestMembersById =
-			lookupModule(
-				withProps<{ requestMembersById: RequestMembersById }>(
-					'requestMembersById',
-				),
-			)[0]?.requestMembersById ?? null
+/**
+ * Keeps a lookup's result once found. Discord loads modules lazily, so a miss is retried, at most every few seconds.
+ */
+export function retryingLookup<T>(
+	lookup: () => T | null | undefined,
+	retryMs = 5000,
+): () => T | undefined {
+	let value: T | undefined
+	let nextTry = 0
+	return () => {
+		if (value !== undefined) return value
+		const now = Date.now()
+		if (now < nextTry) return
+		nextTry = now + retryMs
+		value = lookup() ?? undefined
+		return value
 	}
-	return cachedRequestMembersById
 }
+
+const getRequestMembersById = retryingLookup(
+	() =>
+		lookupModule(
+			withProps<{ requestMembersById: RequestMembersById }>(
+				'requestMembersById',
+			),
+		)[0]?.requestMembersById,
+)
 
 /**
  * Asks Discord to load a guild member. Requests are batched and deduplicated by Discord.
@@ -271,11 +291,24 @@ export function requestMember(guildId: string, userId: string) {
 }
 
 export function requestMembers(guildId: string, userIds: string[]) {
+	const now = Date.now()
+	if (requestedMembers.size > MaxRequestedMembers) {
+		for (const [key, time] of requestedMembers)
+			if (now - time >= RequestAgainAfterMs) requestedMembers.delete(key)
+		// Still too many: drop the oldest, which come first.
+		for (const key of requestedMembers.keys()) {
+			if (requestedMembers.size <= MaxRequestedMembers / 2) break
+			requestedMembers.delete(key)
+		}
+	}
+
 	const pending: string[] = []
 	for (const userId of userIds) {
 		const key = `${guildId}:${userId}`
-		if (requestedMembers.has(key)) continue
-		requestedMembers.add(key)
+		const requestedAt = requestedMembers.get(key)
+		if (requestedAt !== undefined && now - requestedAt < RequestAgainAfterMs)
+			continue
+		requestedMembers.set(key, now)
 		pending.push(userId)
 	}
 	if (!pending.length) return
@@ -311,10 +344,13 @@ export function getSelectedGuildId() {
 
 export function getRoles(guildId: string): Role[] {
 	const store = getGuildRoleStore()
-	return (
-		store?.getSortedRoles?.(guildId) ??
-		Object.values(store?.getRolesSnapshot?.(guildId) ?? {})
-	)
+	const sorted = store?.getSortedRoles?.(guildId)
+	if (sorted) return sorted
+	// Newer Discord versions only have getUnsafeMutableRoles. It's read, never changed.
+	const byId =
+		store?.getRolesSnapshot?.(guildId) ??
+		store?.getUnsafeMutableRoles?.(guildId)
+	return Object.values(byId ?? {})
 }
 
 export function getRole(
